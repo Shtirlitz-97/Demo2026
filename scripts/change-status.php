@@ -8,13 +8,12 @@
 
         $changeErrors = [];
 
-        if(empty($id_status || $id_order)) $changeErrors[] = 'Недостаточно данных';
+        if($id_order <= 0 || $id_status <= 0) $changeErrors[] = 'Недостаточно данных';
         
+        $reject = null;
         if($id_status == 4) {
-            $reject = $_POST['reject'];
+            $reject = trim($_POST['reject']);
             if(empty($reject)) $changeErrors[] = 'Укажите причину отмены';
-        } else {
-            $reject = null;
         }
 
         if(empty($changeErrors)) {
