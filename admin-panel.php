@@ -29,7 +29,7 @@
     }
 
     // пагинация
-    $limit = 3;
+    $limit = 6;
     $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
     $offset = ($page - 1) * $limit;
     
@@ -76,7 +76,7 @@
 <body class="d-flex flex-column" style="height: 100vh">
     <?require('assets/components/header.php')?>
 
-    <main class="mb-auto">
+    <main class="my-auto">
         <section class="history my-5">
             <div class="container">
                 <div class="title d-flex justify-content-between align-items-center mb-4">
@@ -106,7 +106,7 @@
                 </div>
                 <div class="cards row">
                     <?foreach($orders as $order):?>
-                    <div class="col-12 col-lg-4 mb-3">
+                    <div class="col-12  col-lg-6 col-xl-4 mb-3">
                         <div class="card h-100">
                             <div class="card-body">
                                 <h5>№<?=$order['id_order']?></h5>
@@ -121,8 +121,9 @@
                                     <p><strong>Отзыв: </strong><?=$order['review']?></p>
                                 <?endif;?>
                                 <?if($order['id_status'] == 4 && !empty($order['reject'])):?>
-                                    <p><strong class="text-danger">Причина отмены: </strong><?=$order['reject']?></p>
+                                    <p><strong class="text-danger">Причина отмены: </strong><?=htmlspecialchars($order['reject'])?></p>
                                 <?endif;?>
+                                <?if(empty($order['reject'])):?>
                                 <p><strong>Статус: </strong></p>
                                 <form action="scripts/change-status.php" method="post">
                                     <input type="hidden" id="order-<?=$order['id_order']?>" name="id_order" value="<?=$order['id_order']?>">
@@ -134,7 +135,7 @@
                                                 </option>
                                             <?endforeach?>
                                         </select>
-                                        <button type="submit" class="btn btn-danger">Сохранить</button>
+                                        <button type="submit" class="btn btn-danger <?=($order['id_status'] == 4 && !empty($order['reject'])) ? 'disabled' : ''?>">Сохранить</button>
                                     </div>
                                     <div class="reject mt-2 d-none" id="reject-<?=$order['id_order']?>">
                                         <textarea name="reject" id="reject-text-<?=$order['id_order']?>" placeholder="Укажите причину отмены..." class="form-control mb-1"></textarea>
@@ -142,16 +143,19 @@
         
                                     <?if(isset($_SESSION['changeErrors']) && !empty($_SESSION['changeErrors'])):?>
                                         <?foreach($_SESSION['changeErrors'] as $error):?>
-                                            <p class="alert alert-danger"><?=$error?></p>
+                                            <p class="alert alert-danger mt-1"><?=$error?></p>
                                         <?endforeach;?>
                                     <?endif; unset($_SESSION['changeErrors']);?>
                                 </form>
+                                <?endif;?>
 
                             </div>
                         </div>
                     </div>
                     <?endforeach?>
                 </div>
+
+                <?if($totalPages > 1) :?>
                 <nav>
                     <ul class="pagination justify-content-center">
                         <li class="page-item <?= $page <= 1 ? 'disabled'  : ''?>">
@@ -167,6 +171,7 @@
                         </li>
                     </ul>
                 </nav>
+                <?endif;?>
             </div>
         </section>
 

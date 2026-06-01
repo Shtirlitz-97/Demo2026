@@ -39,7 +39,8 @@
                         <p class="alert alert-danger"><?=$error?></p>
                     <?endforeach;?>
                 <?endif; unset($_SESSION['errorsOrder']);?>
-                <form action="scripts/create-order.php" method="post">
+                <p class="alert alert-danger d-none" id="error-date">Адреса не должны совпадать.</p>
+                <form action="scripts/create-order.php" method="post" id="form">
                     <div class="mb-3">
                         <label for="course" class="form-label">Курс:</label>
                         <select name="course" id="course" class="form-select" required>
@@ -49,8 +50,12 @@
                         </select>
                     </div>
                     <div class="mb-3">
-                        <label for="date" class="form-label">Дата начала:</label>
-                        <input type="date" name="date" id="date" min="<?=$date?>" class="form-control" required>
+                        <label for="date" class="form-label">Адрес начала:</label>
+                        <input type="text" name="date" id="date_start" min="<?=$date?>" class="form-control" required onchange="checkDates()">
+                    </div>
+                    <div class="mb-3">
+                        <label for="date" class="form-label">Адрес конца:</label>
+                        <input type="text" name="date_end" id="date_end" min="<?=$date?>" class="form-control" required onchange="checkDates()">
                     </div>
                     <div class="mb-3">
                         <label for="payment" class="form-label">Тип оплаты:</label>
@@ -69,5 +74,18 @@
     <?require('assets/components/footer.php')?>
 
     <script src="assets/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.getElementById('form').addEventListener('submit', function(e) {
+            const date_start = document.getElementById('date_start').value;
+            const date_end = document.getElementById('date_end').value;
+
+            if (date_start && date_end && date_start === date_end) {
+                e.preventDefault();
+                document.getElementById('error-date').classList.remove('d-none');
+            } else {
+                document.getElementById('error-date').classList.add('d-none');
+            }
+        });
+    </script>
 </body>
 </html>

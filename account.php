@@ -64,7 +64,7 @@
                                         <button type="submit" class="btn btn-danger mt-1">Отправить</button>
                                     </form>
                                 <?elseif($order['id_status'] == 3 && !empty($order['review'])):?>
-                                    <p><strong>Отзыв: </strong><?=htmlspecialchars($order['review'])?></p>
+                                    <p><strong class="text-success">Отзыв: </strong><?=htmlspecialchars($order['review'])?></p>
                                 <?endif;?>
                             </div>
                         </div>
