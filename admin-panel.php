@@ -1,13 +1,12 @@
 <?
     session_start();
     require('connection.php');
-
-    if(!isset($_SESSION['id_role']) || !isset($_SESSION['id_user']) || $_SESSION['id_role'] != 1) {
+    
+    if(!isset($_SESSION['id_user']) || !isset($_SESSION['id_role']) || $_SESSION['id_role'] != 1) {
         header('Location: ../authorization.php');
         exit;
     }
 
-    // фильтрация
     $filter_status = isset($_GET['filter_status']) ? (int)$_GET['filter_status'] : 0;
     $search = isset($_GET['search']) ? $_GET['search'] : '';
 
@@ -15,54 +14,59 @@
     $params = [];
 
     if($filter_status > 0) {
-        $where .= ' WHERE id_status = :status';
+        $where .= ' WHERE orders.id_status = :status';
         $params[':status'] = $filter_status;
     }
 
     if(!empty($search)) {
         if(empty($where)) {
-            $where .= ' WHERE users.fullname LIKE :search OR courses.title LIKE :search';
+            $where .= ' 
+                WHERE users.fullname LIKE :search OR orders.address_to LIKE :search OR orders.address_from LIKE :search';
         } else {
-            $where .= ' AND (users.fullname LIKE :search OR courses.title LIKE :search)';
+            $where .= ' 
+                AND (users.fullname LIKE :search OR orders.address_to LIKE :search OR orders.address_from LIKE :search)';
         }
         $params[':search'] = "%$search%";
     }
 
-    // пагинация
     $limit = 6;
     $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
     $offset = ($page - 1) * $limit;
-    
+
     $pagination = " LIMIT $limit OFFSET $offset";
 
     $stmt = $conn -> prepare('
-        SELECT COUNT(*) 
+        SELECT COUNT(*)
         FROM orders
         JOIN users USING(id_user)
-        JOIN courses USING(id_course)
-    ' . $where);
+    '.$where);
     $stmt -> execute($params);
     $totalOrders = $stmt -> fetch(PDO::FETCH_COLUMN);
-    $totalPages = ceil($totalOrders / $limit);
 
-    $stmt = $conn -> prepare('SELECT 
-        orders.*, 
-        courses.title as course,
-        payments.title as payment,
+    $totalPages = ceil($totalOrders/$limit);
+
+    $stmt = $conn -> prepare('
+        SELECT orders.*, 
+        samo_type.title as type,
         users.fullname as fullname,
         users.phone as phone,
-        users.email as email
-        FROM orders
-        JOIN courses USING(id_course)
-        JOIN users USING(id_user)
-        JOIN payments USING(id_payment)
-    ' . $where . $pagination);
+        users.email as email,
+        statuses.title as status 
+        FROM orders 
+        JOIN samo_type USING(id_type) 
+        JOIN users USING(id_user) 
+        JOIN statuses USING(id_status)' .$where .$pagination);
     $stmt -> execute($params);
-    $orders = $stmt -> fetchAll(PDO::FETCH_ASSOC);
+    $orders = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
     $stmt = $conn -> prepare('SELECT * FROM statuses');
     $stmt -> execute();
-    $statuses = $stmt -> fetchAll(PDO::FETCH_ASSOC);
+    $statuses = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    // echo "<pre>";
+    // print_r($_SESSION);
+    // echo "</pre>";
+
 ?>
 
 <!DOCTYPE html>
@@ -71,145 +75,132 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="assets/css/bootstrap.min.css">
-    <title>Корочки.Есть</title>
+    <title>Панель администратора | «Вжух»</title>
 </head>
-<body class="d-flex flex-column" style="height: 100vh">
+<body class="d-flex flex-column" style="height:100vh">
     <?require('assets/components/header.php')?>
 
-    <main class="my-auto">
-        <section class="history my-5">
+    <main class="mb-auto">
+        <section class="my-5">
             <div class="container">
-                <div class="title d-flex justify-content-between align-items-center mb-4">
-                    <h1>История заявок</h1>
-                    <a href="scripts/logout.php" class="btn btn-outline-danger">Выйти</a>
+                <div class="title d-flex align-items-center justify-content-between mb-4">
+                    <h1>Панель администратора</h1>
+                    <div class="btns">
+                        <a href="order.php" class="btn btn-warning">Оформить заявку</a>
+                        <a href="scripts/logout.php" class="btn btn-outline-danger">Выйти</a>
+                    </div>
                 </div>
                 <div class="filter my-3">
-                    <form action="" method="get" class="d-flex gap-3 align-items-center">
+                    <form action="" method="get" class="d-flex align-items-center gap-3">
                         <div class="filter_status">
                             <select name="filter_status" class="form-select" onchange="this.form.submit()">
                                 <option value="0">Все</option>
-                                <?foreach($statuses as $status) :?>
-                                    <option <?=$status['id_status'] == $filter_status ? 'selected' : ''?> value="<?=$status['id_status']?>">
-                                        <?=$status['title']?>
-                                    </option>
-                                <?endforeach?>
+                                <?php foreach($statuses as $status):?>
+                                    <option <?= $status['id_status'] == $filter_status ? 'selected' : ''?> value="<?=$status['id_status']?>"><?=$status['title']?></option>
+                                <?php endforeach;?>
                             </select>
                         </div>
-                        <div class="search d-flex gap-1 align-items-center">
-                            <input type="search" name="search" class="form-control" placeholder="Поиск по ФИО, названию курса..." maxlength="50" value="<?=$search?>">
-                            <button type="submit" class="btn btn-danger">Поиск</button>
-                            <?if(!empty($search)):?>
+                        <div class="search">
+                            <input type="search" name="search" class="form-control" placeholder="Поиск по ФИО..." value="<?=$search?>">
+                        </div>
+                        <div class="btns">
+                            <button type="submit" class="btn btn-warning">Поиск</button>
+                            <?php if(!empty($search)):?>
                                 <a href="admin-panel.php" class="btn btn-secondary">Сбросить</a>
-                            <?endif;?>
+                            <?php endif;?>
                         </div>
                     </form>
                 </div>
-                <div class="cards row">
-                    <?foreach($orders as $order):?>
-                    <div class="col-12  col-lg-6 col-xl-4 mb-3">
-                        <div class="card h-100">
-                            <div class="card-body">
-                                <h5>№<?=$order['id_order']?></h5>
-                                <hr class="my-3">
-                                <p><strong>ФИО клиента: </strong><?=$order['fullname']?></p>
-                                <p><strong>Номер телефона клиента: </strong><?=$order['phone']?></p>
-                                <p><strong>Электронная почта клиента: </strong><?=$order['email']?></p>
-                                <p><strong>Курс: </strong><?=$order['course']?></p>
-                                <p><strong>Дата начала: </strong><?= date('d.m.Y', strtotime($order['date']))?></p>
-                                <p><strong>Тип оплаты: </strong><?=$order['payment']?></p>
-                                <?if($order['id_status'] == 3 && !empty($order['review'])):?>
-                                    <p><strong>Отзыв: </strong><?=$order['review']?></p>
-                                <?endif;?>
-                                <?if($order['id_status'] == 4 && !empty($order['reject'])):?>
-                                    <p><strong class="text-danger">Причина отмены: </strong><?=htmlspecialchars($order['reject'])?></p>
-                                <?endif;?>
-                                <?if(empty($order['reject'])):?>
-                                <p><strong>Статус: </strong></p>
-                                <form action="scripts/change-status.php" method="post">
-                                    <input type="hidden" id="order-<?=$order['id_order']?>" name="id_order" value="<?=$order['id_order']?>">
-                                    <div class="d-flex gap-1">
-                                        <select name="status" id="select-<?=$order['id_order']?>" class="form-select" onchange="changeStatus(<?=$order['id_order']?>)">
-                                            <?foreach($statuses as $status) :?>
-                                                <option <?=$status['id_status'] == $order['id_status'] ? 'selected' : ''?> value="<?=$status['id_status']?>">
-                                                    <?=$status['title']?>
-                                                </option>
-                                            <?endforeach?>
-                                        </select>
-                                        <button type="submit" class="btn btn-danger <?=($order['id_status'] == 4 && !empty($order['reject'])) ? 'disabled' : ''?>">Сохранить</button>
-                                    </div>
-                                    <div class="reject mt-2 d-none" id="reject-<?=$order['id_order']?>">
-                                        <textarea name="reject" id="reject-text-<?=$order['id_order']?>" placeholder="Укажите причину отмены..." class="form-control mb-1"></textarea>
-                                    </div>
-        
-                                    <?if(isset($_SESSION['changeErrors']) && !empty($_SESSION['changeErrors'])):?>
-                                        <?foreach($_SESSION['changeErrors'] as $error):?>
-                                            <p class="alert alert-danger mt-1"><?=$error?></p>
-                                        <?endforeach;?>
-                                    <?endif; unset($_SESSION['changeErrors']);?>
-                                </form>
-                                <?endif;?>
+                <?php if($orders):?>
+                    <div class="cards row">
+                        <?php foreach($orders as $order):?>
+                        <div class="col-12 col-lg-4 mb-3">
+                            <div class="card h-100">
+                                <div class="card-body">
+                                    <h3>№<?=$order['id_order']?></h3>
+                                    <hr class="my-3">
+                                    <p><strong>ФИО клиента: </strong><?= htmlspecialchars($order['fullname'])?></p>
+                                    <p><strong>Номер телефона: </strong><?= htmlspecialchars($order['phone'])?></p>
+                                    <p><strong>Электронная почта: </strong><?=htmlspecialchars($order['email'])?></p>
+                                    <p><strong>Тип самоката: </strong><?=htmlspecialchars($order['type'])?></p>
+                                    <p><strong>Дата: </strong><?= htmlspecialchars(date('d.m.Y', strtotime($order['date'])))?></p>
+                                    <p><strong>Время: </strong><?= htmlspecialchars($order['time'])?></p>
+                                    <p><strong>Продолжительность аренды: </strong><?=$order['duration']?> мин.</p>
+                                    <p><strong>Адрес стартовой точки: </strong><?=$order['address_from']?></p>
+                                    <p><strong>Адрес конечной точки: </strong><?=$order['address_to']?></p>
+                                    <?php if($order['id_status'] == 3 && !empty($order['review'])):?>
+                                        <p><strong>Отзыв: </strong><?=htmlspecialchars($order['review'])?></p>
+                                    <?php endif;?>
+                                    <?php if($order['id_status'] != 4 && empty($order['reject'])):?>
+                                        <hr class="my-3">
+                                        <p><strong>Статус: </strong></p>
+                                        <form action="scripts/change-status.php" method="post">
+                                            <input type="hidden" name="order" value="<?=$order['id_order']?>">
+                                            <div class="d-flex gap-1">
+                                                <select name="status" class="form-select" id="select-<?=$order['id_order']?>" onchange="changeStatus(<?=$order['id_order']?>)">
+                                                    <?foreach($statuses as $status):?>
+                                                        <option <?=$status['id_status'] == $order['id_status'] ? 'selected' : ''?> value="<?=$status['id_status']?>"><?=$status['title']?></option>
+                                                    <?endforeach?>
+                                                </select>
+                                                <button type="submit" class="btn btn-warning">Сохранить</button>
+                                            </div>
 
+                                            <textarea name="reject" id="reject-<?=$order['id_order']?>" class="form-control mt-2 d-none" rows="1" placeholder="Укажите причину отмены..."></textarea>
+                                        </form>
+                                        <?php  if (isset($_SESSION['errorsStatus']['id']) && $_SESSION['errorsStatus']['id'] == $order['id_order']): ?>
+                                            <?php  foreach ($_SESSION['errorsStatus']['msg'] as $err): ?>
+                                                <p class="alert alert-danger mt-1 mb-0"><?= htmlspecialchars($err) ?></p>
+                                            <?php  endforeach; ?>
+                                            <?php  unset($_SESSION['errorsStatus']); ?>
+                                        <?php  endif; ?>
+                                    <?php elseif($order['id_status'] == 4 && !empty($order['reject'])):?>
+                                        <p class="text-danger"><strong>Статус: </strong><?=htmlspecialchars($order['status'])?></p>
+                                        <p><strong>Причина отмены: </strong><?=htmlspecialchars($order['reject'])?></p>
+                                    <?php endif;?>
+                                </div>
                             </div>
                         </div>
+                        <?php endforeach;?>
                     </div>
-                    <?endforeach?>
-                </div>
+                <?php else:?>
+                    <p class="alert alert-dark">Заявок не найдено.</p>
+                <?php endif;?>
 
-                <?if($totalPages > 1) :?>
                 <nav>
                     <ul class="pagination justify-content-center">
-                        <li class="page-item <?= $page <= 1 ? 'disabled'  : ''?>">
-                            <a href="admin-panel.php?page=<?=$page - 1?>" class="page-link">Назад</a>
+                        <li class="page-item <?= $page == 1 ? 'disabled' : ''?>">
+                            <a href="admin-panel.php?page=<?=$page - 1?>&filter_status=<?=$filter_status?>&search=<?=$search?>" class="page-link">Назад</a>
                         </li>
                         <?for($i = 1; $i <= $totalPages; $i++):?>
-                            <li class="page-item">
-                                <a href="admin-panel.php?page=<?=$i?>" class="page-link <?= $page == $i ? 'active'  : ''?>"><?=$i?></a>
+                            <li class="page-item <?=$i == $page ? 'active' : ''?>">
+                                <a href="admin-panel.php?page=<?=$i?>&filter_status=<?=$filter_status?>&search=<?=$search?>" class="page-link"><?=$i?></a>
                             </li>
                         <?endfor;?>
-                        <li class="page-item <?= $page == $totalPages ? 'disabled'  : ''?>">
-                            <a href="admin-panel.php?page=<?=$page + 1?>" class="page-link">Вперед</a>
+                        <li class="page-item <?= $page >= $totalPages ? 'disabled' : ''?>">
+                            <a href="admin-panel.php?page=<?=$page + 1?>&filter_status=<?=$filter_status?>&search=<?=$search?>" class="page-link">Вперед</a>
                         </li>
                     </ul>
                 </nav>
-                <?endif;?>
             </div>
         </section>
+    </main>
 
-        <div class="position-fixed bottom-0 end-0 p-3" style="z-index: 11;">
-            <div class="toast" id="toastStatus" role="alert" aria-live="assertive" aria-atomic="true">
-                <div class="toast-header text-bg-success">
-                    <strong class="me-auto">Статус изменен</strong>
-                    <button type="button" class="btn-close" data-bs-dismiss="toast"></button>
-                </div>
-                <div class="toast-body">
-                    Статус заявки №<?=$_GET['success']?> успешно изменен!
-                </div>
+    <div class="position-fixed end-0 bottom-0 p-3" style="z-index: 100">
+        <div class="toast" role="alert" aria-live="assertive" aria-atomic="true" id="toast">
+            <div class="toast-header text-bg-warning">
+                <strong class="me-auto">Успешно!</strong>
+                <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
+            </div>
+            <div class="toast-body">
+                Статус заявки №<?=htmlspecialchars($_GET['success'])?> успешно изменен!
             </div>
         </div>
-    </main>
+    </div>
 
     <?require('assets/components/footer.php')?>
 
     <script src="assets/js/bootstrap.bundle.min.js"></script>
-    <script>
-        function changeStatus(idOrder) {
-            const select = document.getElementById('select-'+idOrder);
-            const reject = document.getElementById('reject-'+idOrder);
-            const textarea = document.getElementById('reject-text-'+idOrder);
-
-            if(select.value === '4') {
-                reject.classList.remove('d-none');
-                textarea.required = true;
-            } else {
-                reject.classList.add('d-none');
-                textarea.required = false;
-            }
-        }
-    </script>
-    <script>
-        if(window.location.search.includes('success')){
-            new bootstrap.Toast(document.getElementById('toastStatus')).show();
-        }
-    </script>
+    <script src="assets/js/changeStatus.js"></script>
+    <script src="assets/js/toast.js"></script>
 </body>
 </html>
